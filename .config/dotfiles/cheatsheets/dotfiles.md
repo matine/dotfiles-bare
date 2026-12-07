@@ -3,8 +3,17 @@
 [← Index](index.md)
 
 <!-- BEGIN MANUAL: dotfiles -->
-Working with the bare dotfiles repo (`~/.dotfiles.git`, work tree `$HOME`)
+### Tips
+- Edit config where the app expects it within the home dir (`~/.zshrc`, `~/.config/nvim/`...); only
+  scripts, cheatsheets and Raycast commands live in `$DOTFILES`.
+- Never `dot add` a directory wholesale -- the work tree is all of `$HOME`.
 
+- Secrets go in `~/.zshrc.local` (untracked, sourced at the end of `.zshrc`).
+
+- Setting up a new machine: see `~/.github/README.md`.
+- Some git commands are remapped such as `git a`
+
+- Use specific commands for git (as seen in the table below).
 ### Git
 
 | Command | What it does |
@@ -21,16 +30,6 @@ Working with the bare dotfiles repo (`~/.dotfiles.git`, work tree `$HOME`)
 | --- | --- |
 | `cheat-dot` | Open the dotfiles cheatsheet index in VS Code |
 | `cheat-dot-t` | Open the dotfiles cheatsheet index in Terminal |
-
-### Tips
-
-- Edit config where the app expects it (`~/.zshrc`, `~/.config/nvim/`...); only
-  scripts, cheatsheets and Raycast commands live in `$DOTFILES`.
-- Never `dot add` a directory wholesale -- the work tree is all of `$HOME`.
-
-- Secrets go in `~/.zshrc.local` (untracked, sourced at the end of `.zshrc`).
-
-- Setting up a new machine: see `~/.github/README.md`.
 <!-- END MANUAL: dotfiles -->
 
 <!-- markdownlint-configure-file

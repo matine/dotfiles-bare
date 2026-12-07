@@ -32,6 +32,10 @@ alias lg="lazygit"
 # Herdr
 alias hr="herdr-reset"
 alias hs="herdr-reset --soft"
+# New worktree in its own workspace: wt TICKET title words [-t fix|chore]
+alias wt="herdr-worktree"
+# Remove this worktree and its workspace (branch is kept)
+alias wtr="herdr-worktree rm"
 
 # Homebrew commands
 alias bi="brew install"

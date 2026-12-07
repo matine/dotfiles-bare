@@ -67,6 +67,8 @@
 | --- | --- | --- |
 | `hr` | `herdr-reset` | `~/.config/zsh/alias.zsh` |
 | `hs` | `herdr-reset --soft` | `~/.config/zsh/alias.zsh` |
+| `wt` | New worktree in its own workspace: wt TICKET title words [-t fix\|chore] — `herdr-worktree` | `~/.config/zsh/alias.zsh` |
+| `wtr` | Remove this worktree and its workspace (branch is kept) — `herdr-worktree rm` | `~/.config/zsh/alias.zsh` |
 
 <!-- markdownlint-configure-file
 { "MD041": false, "MD013": { "tables": false } }
