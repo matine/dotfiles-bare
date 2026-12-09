@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+[ "${HERDR_ENV:-}" = 1 ] || { echo "Not inside Herdr" >&2; exit 1; }
+
+soft=
+[ "${1:-}" = --soft ] && soft=1
+
+WS="$HERDR_WORKSPACE_ID"
+label=$(herdr workspace list | jq -r --arg w "$WS" '.result.workspaces[] | select(.workspace_id==$w) | .label')
+
+branch=develop
+install=" && pnpm install"
+server="pnpm dev"
+lazygit=lazygit
+name=${label##* | }
+case ${name%% · *} in
+  "Home") repo= server= lazygit='lazygit --git-dir="$HOME/.dotfiles.git" --work-tree="$HOME"' ;;
+  "Timeline Website") repo=timeline-website ;;
+  "Timeline CMS") repo=timeline-cms ;;
+  "Mitopure Website") repo=mitopure-website ;;
+  "Mitopure CMS") repo=mitopure-cms ;;
+  "HCP Website") repo=timeline-hcp ;;
+  "HCP CMS") repo=timeline-hcp-cms ;;
+  "Timeline Components") repo=timeline-components branch=main ;;
+  "Timeline Static") repo=timeline-static branch=master install= server= ;;
+  *) echo "Unknown workspace: $label" >&2; exit 1 ;;
+esac
+REPO="$HOME${repo:+/Sites/$repo}"
+
+worktree=$(herdr worktree list --workspace "$WS" 2>/dev/null | jq -r --arg w "$WS" '.result.worktrees[] | select(.open_workspace_id==$w and .is_linked_worktree) | .path') || true
+[ -n "$worktree" ] && REPO=$worktree
+
+tab_id() { herdr tab list --workspace "$WS" | jq -r --arg l "$1" '.result.tabs[] | select(.label==$l) | .tab_id'; }
+tab_panes() { herdr pane list --workspace "$WS" | jq -r --arg t "$1" '.result.panes[] | select(.tab_id==$t) | .pane_id'; }
+fg_name() { herdr pane process-info --pane "$1" | jq -r '.result.process_info.foreground_processes[0].name // "zsh"'; }
+running() { [ "$(fg_name "$1")" != zsh ]; }
+
+quit_pane() {
+  local pane=$1; shift
+  running "$pane" || return 0
+  "$@"
+  for _ in $(seq 20); do
+    running "$pane" || return 0
+    sleep 0.5
+  done
+  echo "warning: $pane did not exit" >&2
+}
+
+start() { herdr pane run "$1" "cd $REPO && $2" >/dev/null; }
+
+nvim_tab=$(herdr tab list --workspace "$WS" | jq -r '.result.tabs[0].tab_id')
+lazygit_tab=$(tab_id Lazygit)
+read -r nvim_pane term_pane claude_pane < <(tab_panes "$nvim_tab" | paste -sd' ' -)
+lazygit_pane=$(tab_panes "$lazygit_tab" | head -1)
+
+if running "$nvim_pane"; then
+  herdr pane send-keys "$nvim_pane" esc
+  herdr pane send-text "$nvim_pane" ":StartScreen"
+  herdr pane send-keys "$nvim_pane" enter
+else
+  start "$nvim_pane" nvim
+fi
+
+if running "$claude_pane"; then
+  herdr pane send-keys "$claude_pane" esc
+  sleep 0.3
+  herdr pane send-keys "$claude_pane" ctrl+u
+  herdr pane send-text "$claude_pane" "/clear"
+  herdr pane send-keys "$claude_pane" enter
+else
+  start "$claude_pane" "clear && claude"
+fi
+
+if [ -z "$soft" ]; then
+  quit_pane "$lazygit_pane" herdr pane send-keys "$lazygit_pane" q
+  start "$lazygit_pane" "$lazygit"
+elif ! running "$lazygit_pane"; then
+  start "$lazygit_pane" "$lazygit"
+fi
+
+if [ -n "$soft" ]; then
+  sync="clear${server:+ && $server}"
+elif [ -n "$worktree" ]; then
+  if git -C "$REPO" rev-parse --abbrev-ref "@{u}" >/dev/null 2>&1; then
+    sync="git pull$install"
+  else
+    sync="clear$install"
+  fi
+else
+  sync="git checkout $branch && git pull$install"
+  [ "$label" = Home ] && sync=clear
+fi
+if [ "$HERDR_PANE_ID" = "$term_pane" ]; then
+  cd "$REPO" && eval "$sync"
+else
+  quit_pane "$term_pane" herdr pane send-keys "$term_pane" ctrl+c
+  start "$term_pane" "$sync"
+fi

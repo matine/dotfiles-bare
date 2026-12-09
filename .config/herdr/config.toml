@@ -47,6 +47,9 @@ workspace_picker = "prefix+w"
 new_workspace = ["prefix+ctrl+n"]
 close_workspace = ["prefix+ctrl+x"]
 
+[worktrees]
+directory = "~/Sites/.worktrees"
+
 [ui]
 agent_panel_sort = "priority"
 
@@ -54,3 +57,6 @@ show_agent_labels_on_pane_borders = true
 [ui.toast]
 delivery = "system"
 
+
+[ui.sidebar.agents]
+rows = [["workspace"], ["state_icon", "tab", "agent"]]

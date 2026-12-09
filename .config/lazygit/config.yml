@@ -2,3 +2,9 @@
 # terminal) instead of starting a second one; outside nvim it opens a new one.
 os:
   editPreset: nvim-remote
+
+customCommands:
+  - key: "I"
+    context: "files"
+    command: "code {{.SelectedFile.Name | quote}}"
+    description: "Open in VS Code"

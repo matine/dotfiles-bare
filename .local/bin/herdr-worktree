@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage:
+  herdr-worktree TICKET title words [-t feature|fix|chore]
+  herdr-worktree rm [TICKET] [--force]
+EOF
+}
+
+[ "${HERDR_ENV:-}" = 1 ] || { chirp --error "Not inside Herdr"; exit 1; }
+[ $# -gt 0 ] || { usage; exit 1; }
+
+source_info=$(herdr worktree list --cwd "$PWD" 2>/dev/null) || { chirp --error "Not inside a git repo"; exit 1; }
+REPO=$(jq -r '.result.source.repo_root' <<<"$source_info")
+REPO=${REPO%/.}
+REPO_NAME=$(jq -r '.result.source.repo_name' <<<"$source_info")
+WT_ROOT="$HOME/Sites/.worktrees/$REPO_NAME"
+
+remove() {
+  local ticket= force=
+  for arg in "$@"; do
+    case $arg in
+      --force) force=--force ;;
+      *) ticket=$arg ;;
+    esac
+  done
+
+  local ws
+  if [ -n "$ticket" ]; then
+    ws=$(jq -r --arg p "$WT_ROOT/$ticket" '.result.worktrees[] | select(.path==$p) | .open_workspace_id // empty' <<<"$source_info")
+    [ -n "$ws" ] || { chirp --error "No open worktree workspace for $ticket"; exit 1; }
+  else
+    ws=$HERDR_WORKSPACE_ID
+    jq -e --arg w "$ws" '.result.worktrees[] | select(.open_workspace_id==$w and .is_linked_worktree)' <<<"$source_info" >/dev/null \
+      || { chirp --error "This workspace is not a linked worktree"; exit 1; }
+  fi
+
+  git -C "$REPO" worktree prune
+  herdr worktree remove --workspace "$ws" $force >/dev/null
+}
+
+create() {
+  local ticket=$1; shift
+  local type=feature words=()
+  while [ $# -gt 0 ]; do
+    case $1 in
+      -t) type=$2; shift 2 ;;
+      *) words+=("$1"); shift ;;
+    esac
+  done
+  [ ${#words[@]} -gt 0 ] || { usage; exit 1; }
+
+  local slug
+  slug=$(printf '%s ' "${words[@]}" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')
+  local branch="$type/$ticket-$slug"
+  local path="$WT_ROOT/$ticket"
+
+  local base
+  git -C "$REPO" fetch --quiet origin
+  for candidate in develop main master; do
+    if git -C "$REPO" rev-parse --verify --quiet "origin/$candidate" >/dev/null; then
+      base=origin/$candidate
+      break
+    fi
+  done
+  [ -n "${base:-}" ] || { chirp --error "No develop, main or master on origin"; exit 1; }
+
+  local source_ws source_label
+  source_ws=$(jq -r '.result.source.source_workspace_id // empty' <<<"$source_info")
+  source_label=$(herdr workspace list | jq -r --arg w "$source_ws" '.result.workspaces[] | select(.workspace_id==$w) | .label')
+  local label="$ticket | ${source_label:-$REPO_NAME}"
+
+  chirp --title "$branch"
+  chirp --info "From $base into $path"
+
+  mkdir -p "$WT_ROOT"
+  local created
+  created=$(herdr worktree create --cwd "$REPO" --branch "$branch" --base "$base" --path "$path" --label "$label" --no-focus)
+  local ws tab nvim_pane
+  ws=$(jq -r '.result.workspace.workspace_id' <<<"$created")
+  tab=$(jq -r '.result.tab.tab_id' <<<"$created")
+  nvim_pane=$(jq -r '.result.root_pane.pane_id' <<<"$created")
+  git -C "$path" branch --unset-upstream 2>/dev/null || true
+
+  for f in "$REPO"/.env* "$REPO"/.vercel; do
+    [ -e "$f" ] || continue
+    git -C "$REPO" ls-files --error-unmatch "$f" >/dev/null 2>&1 && continue
+    cp -R "$f" "$path/"
+  done
+
+  local term_pane claude_pane lazygit_pane
+  herdr tab rename "$tab" Work >/dev/null
+  term_pane=$(herdr pane split "$nvim_pane" --direction right --ratio 0.39 --cwd "$path" --no-focus | jq -r '.result.pane.pane_id')
+  claude_pane=$(herdr pane split "$term_pane" --direction down --ratio 0.28 --cwd "$path" --no-focus | jq -r '.result.pane.pane_id')
+  lazygit_pane=$(herdr tab create --workspace "$ws" --cwd "$path" --label Lazygit --no-focus | jq -r '.result.root_pane.pane_id')
+
+  local install=clear
+  if [ -f "$path/pnpm-lock.yaml" ]; then
+    install="pnpm install"
+  elif [ -f "$path/package-lock.json" ]; then
+    install="npm install"
+  fi
+
+  herdr pane run "$nvim_pane" nvim >/dev/null
+  herdr pane run "$term_pane" "$install" >/dev/null
+  herdr pane run "$claude_pane" "clear && claude" >/dev/null
+  herdr pane run "$lazygit_pane" lazygit >/dev/null
+
+  chirp --info "Workspace \"$label\" is ready"
+}
+
+case $1 in
+  -h|--help) usage ;;
+  rm) shift; remove "$@" ;;
+  *) create "$@" ;;
+esac

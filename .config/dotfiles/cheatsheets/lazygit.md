@@ -34,6 +34,7 @@ preserves everything between the MANUAL markers.
 | Key | What it does |
 | --- | --- |
 | `e` | Open the selected file in your external editor |
+| `I` | Open the selected file in VS Code (custom command) |
 | `space` | Toggle staged state for the selected file |
 | `a` | Toggle staged/unstaged for all files in the working tree |
 | `c` | Commit staged changes — opens the commit message panel |
