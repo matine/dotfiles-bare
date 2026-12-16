@@ -169,6 +169,8 @@ cask "rightfont"
 cask "slack"
 # Music streaming service
 cask "spotify"
+# Terminal-based web browser
+cask "terminal-browser"
 # Open-source code editor
 cask "visual-studio-code"
 # Video communication and virtual meeting platform

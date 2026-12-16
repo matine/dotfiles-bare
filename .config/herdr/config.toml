@@ -60,3 +60,6 @@ delivery = "system"
 
 [ui.sidebar.agents]
 rows = [["workspace"], ["state_icon", "tab", "agent"]]
+
+[experimental]
+kitty_graphics = true

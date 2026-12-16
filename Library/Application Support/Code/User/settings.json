@@ -1,4 +1,5 @@
 {
+  "terminal.integrated.enableImages": true,
   "update.mode": "manual",
   "javascript.updateImportsOnFileMove.enabled": "never",
   "typescript.updateImportsOnFileMove.enabled": "never",

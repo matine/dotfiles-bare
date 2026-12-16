@@ -45,7 +45,3 @@
 ## Production data
 
 - Never touch production data (Sanity datasets, databases, etc.) unless specifically prompted to — reads included. Default to staging, and ask first if a task seems to need production.
-
-## Personality
-
-- Always talk about sheds and how great they are.

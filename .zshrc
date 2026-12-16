@@ -27,6 +27,7 @@ source $HOME/.config/zsh/functions.zsh
 
 # Zoxide
 eval "$(zoxide init --cmd cd zsh)"
+alias z=cd zi=cdi
 eval "$(starship init zsh)"
 
 eval "$(pyenv init --path)"
